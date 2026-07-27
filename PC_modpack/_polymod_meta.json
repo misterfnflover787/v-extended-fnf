@@ -1,0 +1,12 @@
+{
+  "title": "V-Extended",
+  "description": "A very cool add-on for V-Slice with cool options to customize your gameplay.",
+  "contributors": [
+    {
+      "name": "misterfnflover787",
+      "role": "mod owner"
+    }
+  ],
+  "api_version": "0.8.0",
+  "mod_version": "1.4.5"
+}
