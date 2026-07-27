@@ -1,0 +1,563 @@
+package funkin.modding;
+
+import flixel.FlxG;
+import funkin.audio.FunkinSound;
+import funkin.Preferences;
+import funkin.modding.module.Module;
+import funkin.play.PauseSubState;
+import funkin.play.PlayState;
+import funkin.save.Save;
+import funkin.ui.options.OptionsState;
+import funkin.ui.options.PreferencesMenu;
+
+class VExtendedMobileOptionsModule extends Module
+{
+    var returnToPlayState:Bool = false;
+
+    public function new()
+    {
+        super("VExtendedMobileOptionsModule");
+    }
+
+    function ensureSave()
+    {
+        var save = Save.instance.modOptions.get("vExtendedMobile");
+
+        if (save == null)
+        {
+            Save.instance.modOptions.set("vExtendedMobile", {});
+            save = Save.instance.modOptions.get("vExtendedMobile");
+        }
+
+        if (save.pauseMenuOptionsEnabled == null) save.pauseMenuOptionsEnabled = false;
+        if (save.pauseMenuBotplayEnabled == null) save.pauseMenuBotplayEnabled = false;
+        if (save.alternativeInputEnabled == null) save.alternativeInputEnabled = false;
+        if (save.previousControlsScheme == null) save.previousControlsScheme = "Arrows";
+        if (save.opponentNotesOpacity == null) save.opponentNotesOpacity = 100;
+        if (save.strumlineBackgroundEnabled == null) save.strumlineBackgroundEnabled = false;
+        if (save.strumlineBackgroundOpacity == null) save.strumlineBackgroundOpacity = 35;
+        if (save.strumlineBackgroundPadding == null) save.strumlineBackgroundPadding = 14;
+
+        if (save.timeBarEnabled == null) save.timeBarEnabled = true;
+        if (save.timeBarDisplayMode == null) save.timeBarDisplayMode = 0;
+        if (save.timeBarWidth == null) save.timeBarWidth = 520;
+        if (save.timeBarHeight == null) save.timeBarHeight = 14;
+        if (save.timeBarVerticalOffset == null) save.timeBarVerticalOffset = 8;
+        if (save.timeBarOpacity == null) save.timeBarOpacity = 72;
+
+        if (save.detailedScoreEnabled == null) save.detailedScoreEnabled = true;
+        if (save.scoreOutlineEnabled == null) save.scoreOutlineEnabled = true;
+        if (save.scoreOutlineSize == null) save.scoreOutlineSize = 2;
+        if (save.accuracyDecimals == null) save.accuracyDecimals = 2;
+
+        Save.instance.flush();
+        return save;
+    }
+
+    function flushSave()
+    {
+        Save.instance.flush();
+    }
+
+    function onSubStateOpenEnd(event)
+    {
+        var save = ensureSave();
+
+        var pause = event.targetState;
+        if (!(pause is PauseSubState)) return;
+        if (Std.string(pause.currentMode) != "Standard") return;
+
+        var addOptions:Bool = save.pauseMenuOptionsEnabled == true;
+        var addBotplay:Bool = save.pauseMenuBotplayEnabled == true;
+        if (!addOptions && !addBotplay) return;
+
+        var hasOptions:Bool = false;
+        var hasBotplay:Bool = false;
+
+        for (entry in pause.currentMenuEntries)
+        {
+            if (entry == null) continue;
+            if (entry.text == "Options") hasOptions = true;
+            if (entry.text == "Enable Botplay" || entry.text == "Disable Botplay") hasBotplay = true;
+        }
+
+        var insertIndex:Int = pause.currentMenuEntries.length;
+
+        for (index in 0...pause.currentMenuEntries.length)
+        {
+            var entry = pause.currentMenuEntries[index];
+            if (entry != null && entry.text == "Exit to Menu")
+            {
+                insertIndex = index;
+                break;
+            }
+        }
+
+        if (addBotplay && !hasBotplay)
+        {
+            var botplayEnabled:Bool = PlayState.instance != null && PlayState.instance.isBotPlayMode;
+
+            pause.currentMenuEntries.insert(insertIndex, {
+                text: botplayEnabled ? "Disable Botplay" : "Enable Botplay",
+                callback: function(pauseState:PauseSubState)
+                {
+                    toggleBotplayFromPause(pauseState);
+                }
+            });
+
+            insertIndex++;
+        }
+
+        if (addOptions && !hasOptions)
+        {
+            pause.currentMenuEntries.insert(insertIndex, {
+                text: "Options",
+                callback: function(pauseState:PauseSubState)
+                {
+                    openOptionsFromPause(pauseState);
+                }
+            });
+        }
+
+        pause.clearAndAddMenuEntries();
+        fitMobilePauseMenu(pause);
+        pause.changeSelection();
+    }
+
+    function toggleBotplayFromPause(pause:PauseSubState)
+    {
+        var state = PlayState.instance;
+        if (pause == null || state == null) return;
+
+        pause.allowInput = false;
+        Save.instance.flush();
+
+        var enableBotplay:Bool = !state.isBotPlayMode;
+
+        FlxG.switchState(function() return new PlayState({
+            targetSong: state.currentSong,
+            targetDifficulty: state.currentDifficulty,
+            targetVariation: state.currentVariation,
+            targetInstrumental: state.currentInstrumental,
+            practiceMode: state.isPracticeMode,
+            botPlayMode: enableBotplay,
+            startTimestamp: 0.0,
+            playbackRate: state.playbackRate
+        }));
+    }
+
+    function fitMobilePauseMenu(pause:PauseSubState)
+    {
+        if (pause == null || pause.menuEntryText == null) return;
+
+        var entryCount:Int = pause.menuEntryText.members.length;
+        if (entryCount <= 0) return;
+
+        var top:Float = 82;
+        var bottom:Float = FlxG.height - 92;
+        var spacing:Float = 92;
+
+        if (entryCount > 1)
+        {
+            spacing = Math.min(spacing, (bottom - top) / (entryCount - 1));
+        }
+
+        for (index in 0...entryCount)
+        {
+            var item = pause.menuEntryText.members[index];
+            if (item == null) continue;
+
+            item.y = top + (spacing * index);
+        }
+    }
+
+    function openOptionsFromPause(pause:PauseSubState)
+    {
+        if (pause == null || PlayState.instance == null) return;
+
+        returnToPlayState = true;
+        pause.allowInput = false;
+        Save.instance.flush();
+
+        FunkinSound.playMusic("freakyMenu", {
+            startingVolume: 0,
+            overrideExisting: true,
+            restartTrack: true,
+            persist: true
+        });
+
+        if (FlxG.sound.music != null) FlxG.sound.music.fadeIn(0.35, 1);
+        FlxG.switchState(function() return new OptionsState());
+    }
+
+    function returnToSongFromOptions()
+    {
+        if (!returnToPlayState) return;
+
+        returnToPlayState = false;
+        FlxG.switchState(function() return new PlayState());
+    }
+
+    function onStateChangeEnd(event)
+    {
+        var state = event.targetState;
+
+        if (!(state is OptionsState)) return;
+
+        var save = ensureSave();
+        var codex = state.optionsCodex;
+        var page = codex.addPage("vExtended", new PreferencesMenu());
+
+        page.onExit.add(function()
+        {
+            codex.switchPage("options");
+        });
+
+        for (item in page.items)
+        {
+            item.destroy();
+        }
+
+        for (item in page.preferenceItems)
+        {
+            item.destroy();
+        }
+
+        page.items.clear();
+        page.preferenceItems.clear();
+        page.preferenceDesc = [];
+
+        var options = codex.pages.get("options");
+
+        if (returnToPlayState)
+        {
+            options.onExit.removeAll();
+            options.onExit.add(returnToSongFromOptions);
+        }
+
+        var movedItems = [];
+
+        for (index => item in options.items.members)
+        {
+            if (index < 2) continue;
+
+            item.y += 100;
+            options.items.remove(item);
+            movedItems.push(item);
+        }
+
+        var menuItem = options.items.createItem(
+            0,
+            options.items.members[1].y + 100,
+            "V-Extended",
+            "bold",
+            function()
+            {
+                options.onSwitch.dispatch("vExtended");
+            }
+        );
+
+        menuItem.x = (FlxG.width - menuItem.width) / 2;
+
+        for (item in movedItems)
+        {
+            options.items.add(item);
+        }
+
+
+        page.createPrefItemCheckbox(
+            "Options in Pause Menu",
+            "Adds an Options entry to the pause menu. Leaving Options reloads the current song.",
+            function(value:Bool)
+            {
+                save.pauseMenuOptionsEnabled = value;
+                flushSave();
+            },
+            save.pauseMenuOptionsEnabled
+        );
+
+        page.createPrefItemCheckbox(
+            "Botplay in Pause",
+            "Adds a pause-menu button that restarts the current song with built-in Botplay enabled or disabled.",
+            function(value:Bool)
+            {
+                save.pauseMenuBotplayEnabled = value;
+                flushSave();
+            },
+            save.pauseMenuBotplayEnabled
+        );
+
+        page.createPrefItemCheckbox(
+            "Alternative Note Input",
+            "Uses the full screen as four touch lanes while keeping both strumlines in the desktop layout. Applies on the next song or restart.",
+            function(value:Bool)
+            {
+                if (value && !save.alternativeInputEnabled)
+                {
+                    if (Preferences.controlsScheme != "Four Lanes") save.previousControlsScheme = Preferences.controlsScheme;
+                    Preferences.controlsScheme = "Four Lanes";
+                }
+                else if (!value && save.alternativeInputEnabled)
+                {
+                    Preferences.controlsScheme = save.previousControlsScheme;
+                }
+
+                save.alternativeInputEnabled = value;
+                flushSave();
+            },
+            save.alternativeInputEnabled
+        );
+
+        page.createPrefItemNumber(
+            "Opponent Notes Opacity",
+            "Changes the opacity of the opponent receptors, notes, and sustain trails.",
+            function(value:Float)
+            {
+                save.opponentNotesOpacity = value;
+                flushSave();
+            },
+            function(value:Float)
+            {
+                return Std.int(value) + "%";
+            },
+            save.opponentNotesOpacity,
+            0,
+            100,
+            5,
+            0
+        );
+
+        page.createPrefItemCheckbox(
+            "Strumline Background",
+            "Adds a gray lane background above the game scene and below the HUD.",
+            function(value:Bool)
+            {
+                save.strumlineBackgroundEnabled = value;
+                flushSave();
+            },
+            save.strumlineBackgroundEnabled
+        );
+
+        page.createPrefItemNumber(
+            "Strumline BG Opacity",
+            "Changes the opacity of the gray strumline background.",
+            function(value:Float)
+            {
+                save.strumlineBackgroundOpacity = value;
+                flushSave();
+            },
+            function(value:Float)
+            {
+                return Std.int(value) + "%";
+            },
+            save.strumlineBackgroundOpacity,
+            0,
+            100,
+            5,
+            0
+        );
+
+        page.createPrefItemNumber(
+            "Strumline Background Padding",
+            "Changes how far the lane backgrounds extend beyond the arrows.",
+            function(value:Float)
+            {
+                save.strumlineBackgroundPadding = Std.int(value);
+                flushSave();
+            },
+            function(value:Float)
+            {
+                return Std.int(value) + " px";
+            },
+            save.strumlineBackgroundPadding,
+            0,
+            40,
+            2,
+            0
+        );
+
+        page.createPrefItemCheckbox(
+            "Time Bar",
+            "Shows the current song progress above the strumline.",
+            function(value:Bool)
+            {
+                save.timeBarEnabled = value;
+                flushSave();
+            },
+            save.timeBarEnabled
+        );
+
+        var displayModeKey:String = "Song Name";
+
+        switch (Std.int(save.timeBarDisplayMode))
+        {
+            case 1: displayModeKey = "Song + Difficulty";
+            case 2: displayModeKey = "Time Left";
+            case 3: displayModeKey = "Time Elapsed";
+            case 4: displayModeKey = "Nothing";
+            default: displayModeKey = "Song Name";
+        }
+
+        page.createPrefItemEnum(
+            "Time Bar Text",
+            "Selects which information is displayed over the time bar.",
+            [
+                "Song Name" => 0,
+                "Song + Difficulty" => 1,
+                "Time Left" => 2,
+                "Time Elapsed" => 3,
+                "Nothing" => 4
+            ],
+            function(key:String, value:Int)
+            {
+                save.timeBarDisplayMode = value;
+                flushSave();
+            },
+            displayModeKey
+        );
+
+        page.createPrefItemNumber(
+            "Time Bar Width",
+            "Changes the width of the time bar.",
+            function(value:Float)
+            {
+                save.timeBarWidth = Std.int(value);
+                flushSave();
+            },
+            function(value:Float)
+            {
+                return Std.int(value) + " px";
+            },
+            save.timeBarWidth,
+            320,
+            760,
+            20,
+            0
+        );
+
+        page.createPrefItemNumber(
+            "Time Bar Height",
+            "Changes the height of the time bar.",
+            function(value:Float)
+            {
+                save.timeBarHeight = Std.int(value);
+                flushSave();
+            },
+            function(value:Float)
+            {
+                return Std.int(value) + " px";
+            },
+            save.timeBarHeight,
+            8,
+            24,
+            2,
+            0
+        );
+
+        page.createPrefItemNumber(
+            "Time Bar Vertical Offset",
+            "Moves the time bar downward relative to its original position.",
+            function(value:Float)
+            {
+                save.timeBarVerticalOffset = Std.int(value);
+                flushSave();
+            },
+            function(value:Float)
+            {
+                return "+" + Std.int(value) + " px";
+            },
+            save.timeBarVerticalOffset,
+            0,
+            24,
+            2,
+            0
+        );
+
+        page.createPrefItemNumber(
+            "Time Bar Opacity",
+            "Changes the opacity of the dark time bar background.",
+            function(value:Float)
+            {
+                save.timeBarOpacity = value;
+                flushSave();
+            },
+            function(value:Float)
+            {
+                return Std.int(value) + "%";
+            },
+            save.timeBarOpacity,
+            20,
+            100,
+            5,
+            0
+        );
+
+        page.createPrefItemCheckbox(
+            "Detailed Score Counter",
+            "Replaces the standard score text with score, misses, accuracy, and a Freeplay-style rank letter.",
+            function(value:Bool)
+            {
+                save.detailedScoreEnabled = value;
+                flushSave();
+            },
+            save.detailedScoreEnabled
+        );
+
+        page.createPrefItemCheckbox(
+            "Score Counter Outline",
+            "Adds a black outline around every part of the detailed score counter.",
+            function(value:Bool)
+            {
+                save.scoreOutlineEnabled = value;
+                flushSave();
+            },
+            save.scoreOutlineEnabled
+        );
+
+        page.createPrefItemNumber(
+            "Score Outline Size",
+            "Changes the thickness of the score counter outline.",
+            function(value:Float)
+            {
+                save.scoreOutlineSize = value;
+                flushSave();
+            },
+            function(value:Float)
+            {
+                return Std.int(value) + " px";
+            },
+            save.scoreOutlineSize,
+            1,
+            4,
+            1,
+            0
+        );
+
+        var decimalsKey:String = "2 Decimals";
+
+        switch (Std.int(save.accuracyDecimals))
+        {
+            case 0: decimalsKey = "No Decimals";
+            case 1: decimalsKey = "1 Decimal";
+            default: decimalsKey = "2 Decimals";
+        }
+
+        page.createPrefItemEnum(
+            "Accuracy Precision",
+            "Selects how many decimal places are shown for accuracy.",
+            [
+                "No Decimals" => 0,
+                "1 Decimal" => 1,
+                "2 Decimals" => 2
+            ],
+            function(key:String, value:Int)
+            {
+                save.accuracyDecimals = value;
+                flushSave();
+            },
+            decimalsKey
+        );
+
+        page.itemDesc.text = page.preferenceDesc[0];
+    }
+}

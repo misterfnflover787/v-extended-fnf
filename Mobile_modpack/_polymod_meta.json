@@ -1,0 +1,12 @@
+{
+  "title": "V-Extended Mobile",
+  "description": "A mobile-focused add-on for V-Slice with lightweight gameplay customization options.",
+  "contributors": [
+    {
+      "name": "misterfnflover787",
+      "role": "mod owner"
+    }
+  ],
+  "api_version": "0.8.0",
+  "mod_version": "1.2.1"
+}
