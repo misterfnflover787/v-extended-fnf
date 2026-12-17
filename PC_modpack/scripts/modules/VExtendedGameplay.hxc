@@ -55,6 +55,8 @@ class VExtendedGameplayModule extends Module
     var barFill:FlxSprite;
     var barLabel:FlxBitmapText;
     var hudFont:FlxBitmapFont;
+    var lastTimeBarLabel:String = null;
+    var lastTimeBarSecond:Int = -1;
     var timeBarInitialMusicTime:Float = -1;
     var timeBarWaitingForSongStart:Bool = false;
 
@@ -175,8 +177,11 @@ class VExtendedGameplayModule extends Module
         if (event == null || event.note == null || event.note.noteData == null) return;
         if (state.playerStrumline.notes.members.indexOf(event.note) == -1) return;
 
-        if (!state.isBotPlayMode) scoreDirty = true;
-        if (!state.isBotPlayMode) return;
+        if (!state.isBotPlayMode)
+        {
+            scoreDirty = true;
+            return;
+        }
 
         state.playerStrumline.playNoteSplash(event.note.noteData.getDirection());
 
@@ -721,6 +726,8 @@ class VExtendedGameplayModule extends Module
         state.add(barBackground);
         state.add(barFill);
 
+        lastTimeBarLabel = null;
+        lastTimeBarSecond = -1;
         timeBarInitialMusicTime = -1;
         timeBarWaitingForSongStart = false;
     }
@@ -801,9 +808,18 @@ class VExtendedGameplayModule extends Module
 
         if (barLabel != null)
         {
-            var label:String = buildTimeBarLabel(state, songTime, songLength);
-            if (barLabel.text != label) barLabel.text = label;
-            barLabel.visible = label.length > 0;
+            var second:Int = Std.int(songTime / 1000);
+            var refreshLabel:Bool = lastTimeBarLabel == null;
+            if (timeBarDisplayMode == 2 || timeBarDisplayMode == 3) refreshLabel = refreshLabel || second != lastTimeBarSecond;
+
+            if (refreshLabel)
+            {
+                lastTimeBarLabel = buildTimeBarLabel(state, songTime, songLength);
+                if (barLabel.text != lastTimeBarLabel) barLabel.text = lastTimeBarLabel;
+                lastTimeBarSecond = second;
+            }
+
+            barLabel.visible = lastTimeBarLabel.length > 0;
             barLabel.x = barX + ((timeBarWidth - barLabel.width) / 2);
             barLabel.y = barY + ((timeBarHeight - barLabel.height) / 2) - 1;
         }
@@ -1088,6 +1104,8 @@ class VExtendedGameplayModule extends Module
         barBackground = null;
         barFill = null;
         barLabel = null;
+        lastTimeBarLabel = null;
+        lastTimeBarSecond = -1;
         timeBarInitialMusicTime = -1;
         timeBarWaitingForSongStart = false;
     }
