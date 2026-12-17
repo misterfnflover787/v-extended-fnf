@@ -63,6 +63,7 @@ class VExtendedGameplayModule extends Module
     var scoreRankText:FlxBitmapText;
     var scoreSuffixText:FlxBitmapText;
     var scoreDirty:Bool = true;
+    var lastDisplayedSongScore:Float = -1;
 
     var botplayHoldCoverNotes:Array<Dynamic> = [];
     var botplayExitQueued:Bool = false;
@@ -174,7 +175,7 @@ class VExtendedGameplayModule extends Module
         if (event == null || event.note == null || event.note.noteData == null) return;
         if (state.playerStrumline.notes.members.indexOf(event.note) == -1) return;
 
-        scoreDirty = true;
+        if (!state.isBotPlayMode) scoreDirty = true;
         if (!state.isBotPlayMode) return;
 
         state.playerStrumline.playNoteSplash(event.note.noteData.getDirection());
@@ -207,12 +208,18 @@ class VExtendedGameplayModule extends Module
 
     function onNoteMiss(event)
     {
-        scoreDirty = true;
+        if (PlayState.instance != null && !PlayState.instance.isBotPlayMode) scoreDirty = true;
+    }
+
+    function onNoteHoldDrop(event)
+    {
+        if (PlayState.instance != null && !PlayState.instance.isBotPlayMode) scoreDirty = true;
     }
 
     function onSongRetry(event)
     {
         scoreDirty = true;
+        lastDisplayedSongScore = -1;
         botplayHoldCoverNotes = [];
         botplayExitQueued = false;
     }
@@ -305,6 +312,7 @@ class VExtendedGameplayModule extends Module
             botplayHoldCoverNotes = [];
             botplayExitQueued = false;
             scoreDirty = true;
+            lastDisplayedSongScore = -1;
             if (middlescrollEnabled) captureLayout(state);
         }
 
@@ -914,6 +922,7 @@ class VExtendedGameplayModule extends Module
             originalScoreText.y = getScoreBaseY(state);
         }
 
+        if (state.songScore != lastDisplayedSongScore) scoreDirty = true;
         if (!scoreDirty) return;
 
         if (state.isBotPlayMode)
@@ -935,6 +944,7 @@ class VExtendedGameplayModule extends Module
             scorePrefixText.setPosition((FlxG.width - scorePrefixText.width) / 2, getScoreBaseY(state));
             scoreRankText.setPosition(scorePrefixText.x + scorePrefixText.width, scorePrefixText.y);
             scoreSuffixText.setPosition(scoreRankText.x, scorePrefixText.y);
+            lastDisplayedSongScore = state.songScore;
             scoreDirty = false;
             return;
         }
@@ -1021,6 +1031,7 @@ class VExtendedGameplayModule extends Module
         scorePrefixText.setPosition(startX, baseY);
         scoreRankText.setPosition(scorePrefixText.x + scorePrefixText.width, baseY);
         scoreSuffixText.setPosition(scoreRankText.x + scoreRankText.width, baseY);
+        lastDisplayedSongScore = state.songScore;
         scoreDirty = false;
     }
 
@@ -1117,5 +1128,6 @@ class VExtendedGameplayModule extends Module
         botplayHoldCoverNotes = [];
         botplayExitQueued = false;
         scoreDirty = true;
+        lastDisplayedSongScore = -1;
     }
 }
