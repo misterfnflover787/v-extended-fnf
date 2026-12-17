@@ -21,45 +21,47 @@ class VExtendedOptionsModule extends Module
     function ensureSave()
     {
         var save = Save.instance.modOptions.get("vExtended");
+        var changed:Bool = false;
 
         if (save == null)
         {
             Save.instance.modOptions.set("vExtended", {});
             save = Save.instance.modOptions.get("vExtended");
+            changed = true;
         }
 
         if (save.ghostTappingEnabled == null)
         {
             var oldGhost = Save.instance.modOptions.get("ghostTapping");
             save.ghostTappingEnabled = oldGhost != null && oldGhost.enabled != null ? oldGhost.enabled : true;
+            changed = true;
         }
 
-        if (save.pauseMenuOptionsEnabled == null) save.pauseMenuOptionsEnabled = false;
-        if (save.pauseMenuBotplayEnabled == null) save.pauseMenuBotplayEnabled = false;
-        if (save.middlescrollEnabled == null) save.middlescrollEnabled = false;
-        if (save.opponentNotesOpacity == null) save.opponentNotesOpacity = 100;
-        if (save.strumlineBackgroundEnabled == null) save.strumlineBackgroundEnabled = false;
-        if (save.strumlineBackgroundOpacity == null) save.strumlineBackgroundOpacity = 35;
-
-        if (save.timeBarEnabled == null) save.timeBarEnabled = true;
+        if (save.pauseMenuOptionsEnabled == null) { save.pauseMenuOptionsEnabled = false; changed = true; }
+        if (save.pauseMenuBotplayEnabled == null) { save.pauseMenuBotplayEnabled = false; changed = true; }
+        if (save.middlescrollEnabled == null) { save.middlescrollEnabled = false; changed = true; }
+        if (save.opponentNotesOpacity == null) { save.opponentNotesOpacity = 100; changed = true; }
+        if (save.strumlineBackgroundEnabled == null) { save.strumlineBackgroundEnabled = false; changed = true; }
+        if (save.strumlineBackgroundOpacity == null) { save.strumlineBackgroundOpacity = 35; changed = true; }
+        if (save.timeBarEnabled == null) { save.timeBarEnabled = true; changed = true; }
 
         if (save.timeBarDisplayMode == null)
         {
             var oldTimeBar = Save.instance.modOptions.get("vslice-time-bar");
             save.timeBarDisplayMode = oldTimeBar != null && oldTimeBar.displayMode != null ? oldTimeBar.displayMode : 0;
+            changed = true;
         }
 
-        if (save.timeBarWidth == null) save.timeBarWidth = 520;
-        if (save.timeBarHeight == null) save.timeBarHeight = 14;
-        if (save.timeBarVerticalOffset == null) save.timeBarVerticalOffset = 8;
-        if (save.timeBarOpacity == null) save.timeBarOpacity = 72;
+        if (save.timeBarWidth == null) { save.timeBarWidth = 520; changed = true; }
+        if (save.timeBarHeight == null) { save.timeBarHeight = 14; changed = true; }
+        if (save.timeBarVerticalOffset == null) { save.timeBarVerticalOffset = 8; changed = true; }
+        if (save.timeBarOpacity == null) { save.timeBarOpacity = 72; changed = true; }
+        if (save.detailedScoreEnabled == null) { save.detailedScoreEnabled = true; changed = true; }
+        if (save.scoreOutlineEnabled == null) { save.scoreOutlineEnabled = true; changed = true; }
+        if (save.scoreOutlineSize == null) { save.scoreOutlineSize = 2; changed = true; }
+        if (save.accuracyDecimals == null) { save.accuracyDecimals = 2; changed = true; }
 
-        if (save.detailedScoreEnabled == null) save.detailedScoreEnabled = true;
-        if (save.scoreOutlineEnabled == null) save.scoreOutlineEnabled = true;
-        if (save.scoreOutlineSize == null) save.scoreOutlineSize = 2;
-        if (save.accuracyDecimals == null) save.accuracyDecimals = 2;
-
-        Save.instance.flush();
+        if (changed) Save.instance.flush();
         return save;
     }
 
