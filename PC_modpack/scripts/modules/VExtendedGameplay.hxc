@@ -54,6 +54,7 @@ class VExtendedGameplayModule extends Module
     var barBackground:FlxSprite;
     var barFill:FlxSprite;
     var barLabel:FlxBitmapText;
+    var hudFont:FlxBitmapFont;
     var timeBarInitialMusicTime:Float = -1;
     var timeBarWaitingForSongStart:Bool = false;
 
@@ -61,6 +62,7 @@ class VExtendedGameplayModule extends Module
     var scorePrefixText:FlxBitmapText;
     var scoreRankText:FlxBitmapText;
     var scoreSuffixText:FlxBitmapText;
+    var scoreDirty:Bool = true;
 
     var botplayHoldCoverNotes:Array<Dynamic> = [];
     var botplayExitQueued:Bool = false;
@@ -74,45 +76,47 @@ class VExtendedGameplayModule extends Module
     function ensureSave()
     {
         var save = Save.instance.modOptions.get("vExtended");
+        var changed:Bool = false;
 
         if (save == null)
         {
             Save.instance.modOptions.set("vExtended", {});
             save = Save.instance.modOptions.get("vExtended");
+            changed = true;
         }
 
         if (save.ghostTappingEnabled == null)
         {
             var oldGhost = Save.instance.modOptions.get("ghostTapping");
             save.ghostTappingEnabled = oldGhost != null && oldGhost.enabled != null ? oldGhost.enabled : true;
+            changed = true;
         }
 
-        if (save.pauseMenuOptionsEnabled == null) save.pauseMenuOptionsEnabled = false;
-        if (save.pauseMenuBotplayEnabled == null) save.pauseMenuBotplayEnabled = false;
-        if (save.middlescrollEnabled == null) save.middlescrollEnabled = false;
-        if (save.opponentNotesOpacity == null) save.opponentNotesOpacity = 100;
-        if (save.strumlineBackgroundEnabled == null) save.strumlineBackgroundEnabled = false;
-        if (save.strumlineBackgroundOpacity == null) save.strumlineBackgroundOpacity = 35;
-
-        if (save.timeBarEnabled == null) save.timeBarEnabled = true;
+        if (save.pauseMenuOptionsEnabled == null) { save.pauseMenuOptionsEnabled = false; changed = true; }
+        if (save.pauseMenuBotplayEnabled == null) { save.pauseMenuBotplayEnabled = false; changed = true; }
+        if (save.middlescrollEnabled == null) { save.middlescrollEnabled = false; changed = true; }
+        if (save.opponentNotesOpacity == null) { save.opponentNotesOpacity = 100; changed = true; }
+        if (save.strumlineBackgroundEnabled == null) { save.strumlineBackgroundEnabled = false; changed = true; }
+        if (save.strumlineBackgroundOpacity == null) { save.strumlineBackgroundOpacity = 35; changed = true; }
+        if (save.timeBarEnabled == null) { save.timeBarEnabled = true; changed = true; }
 
         if (save.timeBarDisplayMode == null)
         {
             var oldTimeBar = Save.instance.modOptions.get("vslice-time-bar");
             save.timeBarDisplayMode = oldTimeBar != null && oldTimeBar.displayMode != null ? oldTimeBar.displayMode : 0;
+            changed = true;
         }
 
-        if (save.timeBarWidth == null) save.timeBarWidth = 520;
-        if (save.timeBarHeight == null) save.timeBarHeight = 14;
-        if (save.timeBarVerticalOffset == null) save.timeBarVerticalOffset = 8;
-        if (save.timeBarOpacity == null) save.timeBarOpacity = 72;
+        if (save.timeBarWidth == null) { save.timeBarWidth = 520; changed = true; }
+        if (save.timeBarHeight == null) { save.timeBarHeight = 14; changed = true; }
+        if (save.timeBarVerticalOffset == null) { save.timeBarVerticalOffset = 8; changed = true; }
+        if (save.timeBarOpacity == null) { save.timeBarOpacity = 72; changed = true; }
+        if (save.detailedScoreEnabled == null) { save.detailedScoreEnabled = true; changed = true; }
+        if (save.scoreOutlineEnabled == null) { save.scoreOutlineEnabled = true; changed = true; }
+        if (save.scoreOutlineSize == null) { save.scoreOutlineSize = 2; changed = true; }
+        if (save.accuracyDecimals == null) { save.accuracyDecimals = 2; changed = true; }
 
-        if (save.detailedScoreEnabled == null) save.detailedScoreEnabled = true;
-        if (save.scoreOutlineEnabled == null) save.scoreOutlineEnabled = true;
-        if (save.scoreOutlineSize == null) save.scoreOutlineSize = 2;
-        if (save.accuracyDecimals == null) save.accuracyDecimals = 2;
-
-        Save.instance.flush();
+        if (changed) Save.instance.flush();
         return save;
     }
 
@@ -152,11 +156,7 @@ class VExtendedGameplayModule extends Module
     function onStateChangeEnd(event)
     {
         loadOptions();
-
-        if (PlayState.instance == null)
-        {
-            destroyHud();
-        }
+        if (PlayState.instance == null && ownerState != null) destroyHud();
     }
 
     function onNoteGhostMiss(event)
@@ -170,10 +170,12 @@ class VExtendedGameplayModule extends Module
     function onNoteHit(event)
     {
         var state = PlayState.instance;
-        if (state == null || !state.isBotPlayMode || state.playerStrumline == null) return;
+        if (state == null || state.playerStrumline == null) return;
         if (event == null || event.note == null || event.note.noteData == null) return;
-
         if (state.playerStrumline.notes.members.indexOf(event.note) == -1) return;
+
+        scoreDirty = true;
+        if (!state.isBotPlayMode) return;
 
         state.playerStrumline.playNoteSplash(event.note.noteData.getDirection());
 
@@ -201,6 +203,18 @@ class VExtendedGameplayModule extends Module
             });
             break;
         }
+    }
+
+    function onNoteMiss(event)
+    {
+        scoreDirty = true;
+    }
+
+    function onSongRetry(event)
+    {
+        scoreDirty = true;
+        botplayHoldCoverNotes = [];
+        botplayExitQueued = false;
     }
 
     function updateBotplayHoldCovers(state:PlayState)
@@ -278,7 +292,7 @@ class VExtendedGameplayModule extends Module
 
         if (state == null)
         {
-            destroyHud();
+            if (ownerState != null) destroyHud();
             return;
         }
 
@@ -290,10 +304,11 @@ class VExtendedGameplayModule extends Module
             timeBarWaitingForSongStart = false;
             botplayHoldCoverNotes = [];
             botplayExitQueued = false;
-            captureLayout(state);
+            scoreDirty = true;
+            if (middlescrollEnabled) captureLayout(state);
         }
 
-        updateBotplayHoldCovers(state);
+        if (botplayHoldCoverNotes.length > 0) updateBotplayHoldCovers(state);
         applyGameplayLayout(state);
 
         if (strumlineBackgroundEnabled)
@@ -301,7 +316,7 @@ class VExtendedGameplayModule extends Module
             if (playerStrumBackground == null) createStrumlineBackgrounds(state);
             updateStrumlineBackgrounds(state);
         }
-        else
+        else if (playerStrumBackground != null || opponentStrumBackground != null)
         {
             destroyStrumlineBackgrounds();
         }
@@ -311,19 +326,18 @@ class VExtendedGameplayModule extends Module
             if (barBackground == null) createTimeBar(state);
             updateTimeBar(state);
         }
-        else
+        else if (barBackground != null || barFill != null || barLabel != null)
         {
             destroyTimeBar();
         }
 
         if (detailedScoreEnabled)
         {
-            if (scorePrefixText == null) createScoreCounter(state);
             updateScoreCounter(state);
         }
         else
         {
-            destroyScoreCounter();
+            if (scorePrefixText != null || scoreRankText != null || scoreSuffixText != null) destroyScoreCounter();
             updateStandardScorePosition(state);
         }
     }
@@ -366,14 +380,22 @@ class VExtendedGameplayModule extends Module
 
     function applyGameplayLayout(state:PlayState)
     {
-        if (!layoutCaptured)
+        if (middlescrollEnabled)
         {
-            captureLayout(state);
-            if (!layoutCaptured) return;
+            if (!layoutCaptured) captureLayout(state);
+            if (layoutCaptured) applyMiddlescroll(state);
+        }
+        else if (layoutCaptured)
+        {
+            layoutCaptured = false;
+            originalOpponentReceptorX = [];
+            opponentTargetReceptorX = [];
+            trackedOpponentNotes = [];
+            trackedOpponentHoldNotes = [];
+            trackedOpponentHoldCovers = [];
         }
 
-        applyMiddlescroll(state);
-        applyOpponentOpacity(state);
+        if (opponentNotesOpacity < 100) applyOpponentOpacity(state);
     }
 
     function applyMiddlescroll(state:PlayState)
@@ -518,6 +540,8 @@ class VExtendedGameplayModule extends Module
 
     function applyOpponentOpacity(state:PlayState)
     {
+        if (opponentNotesOpacity >= 100) return;
+
         var strumline = state.opponentStrumline;
         if (strumline == null) return;
 
@@ -651,6 +675,12 @@ class VExtendedGameplayModule extends Module
         opponentStrumBackgroundWidth = 0;
     }
 
+    function getHudFont():FlxBitmapFont
+    {
+        if (hudFont == null) hudFont = FlxBitmapFont.fromAngelCode(Paths.font("vcr-bmp.png"), Paths.font("vcr-bmp.fnt"));
+        return hudFont;
+    }
+
     function createTimeBar(state:PlayState)
     {
         destroyTimeBar();
@@ -669,8 +699,7 @@ class VExtendedGameplayModule extends Module
         barFill.cameras = [state.camHUD];
         barFill.zIndex = 1201;
 
-        var font = FlxBitmapFont.fromAngelCode(Paths.font("vcr-bmp.png"), Paths.font("vcr-bmp.fnt"));
-        barLabel = new FlxBitmapText(0, 0, "", font);
+        barLabel = new FlxBitmapText(0, 0, "", getHudFont());
         barLabel.color = 0xFFFFFFFF;
         barLabel.setBorderStyle(FlxTextBorderStyle.OUTLINE, 0xFF000000, 1, 1);
         barLabel.scrollFactor.set(0, 0);
@@ -759,8 +788,9 @@ class VExtendedGameplayModule extends Module
         barFill.scale.x = progress;
         barFill.visible = progress > 0;
 
-        barLabel.text = buildTimeBarLabel(state, songTime, songLength);
-        barLabel.visible = barLabel.text.length > 0;
+        var label:String = buildTimeBarLabel(state, songTime, songLength);
+        if (barLabel.text != label) barLabel.text = label;
+        barLabel.visible = label.length > 0;
         barLabel.x = barX + ((timeBarWidth - barLabel.width) / 2);
         barLabel.y = barY + ((timeBarHeight - barLabel.height) / 2) - 1;
     }
@@ -828,8 +858,9 @@ class VExtendedGameplayModule extends Module
 
         originalScoreText.visible = false;
 
-        var font = FlxBitmapFont.fromAngelCode(Paths.font("vcr-bmp.png"), Paths.font("vcr-bmp.fnt"));
+        var font = getHudFont();
 
+        scoreDirty = true;
         scorePrefixText = new FlxBitmapText(0, getScoreBaseY(state), "", font);
         scoreRankText = new FlxBitmapText(0, getScoreBaseY(state), "", font);
         scoreSuffixText = new FlxBitmapText(0, getScoreBaseY(state), "]", font);
@@ -867,9 +898,8 @@ class VExtendedGameplayModule extends Module
     {
         if (scorePrefixText == null || scoreRankText == null || scoreSuffixText == null)
         {
-            originalScoreText = findOriginalScoreText(state);
-            if (originalScoreText != null) createScoreCounter(state);
-            return;
+            createScoreCounter(state);
+            if (scorePrefixText == null || scoreRankText == null || scoreSuffixText == null) return;
         }
 
         if (originalScoreText != null)
@@ -877,6 +907,8 @@ class VExtendedGameplayModule extends Module
             originalScoreText.visible = false;
             originalScoreText.y = getScoreBaseY(state);
         }
+
+        if (!scoreDirty) return;
 
         if (state.isBotPlayMode)
         {
@@ -897,6 +929,7 @@ class VExtendedGameplayModule extends Module
             scorePrefixText.setPosition((FlxG.width - scorePrefixText.width) / 2, getScoreBaseY(state));
             scoreRankText.setPosition(scorePrefixText.x + scorePrefixText.width, scorePrefixText.y);
             scoreSuffixText.setPosition(scoreRankText.x, scorePrefixText.y);
+            scoreDirty = false;
             return;
         }
 
@@ -982,6 +1015,7 @@ class VExtendedGameplayModule extends Module
         scorePrefixText.setPosition(startX, baseY);
         scoreRankText.setPosition(scorePrefixText.x + scorePrefixText.width, baseY);
         scoreSuffixText.setPosition(scoreRankText.x + scoreRankText.width, baseY);
+        scoreDirty = false;
     }
 
     function getScoreBaseY(state:PlayState):Float
@@ -1076,5 +1110,6 @@ class VExtendedGameplayModule extends Module
         layoutCaptured = false;
         botplayHoldCoverNotes = [];
         botplayExitQueued = false;
+        scoreDirty = true;
     }
 }
