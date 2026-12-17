@@ -699,16 +699,19 @@ class VExtendedGameplayModule extends Module
         barFill.cameras = [state.camHUD];
         barFill.zIndex = 1201;
 
-        barLabel = new FlxBitmapText(0, 0, "", getHudFont());
-        barLabel.color = 0xFFFFFFFF;
-        barLabel.setBorderStyle(FlxTextBorderStyle.OUTLINE, 0xFF000000, 1, 1);
-        barLabel.scrollFactor.set(0, 0);
-        barLabel.cameras = [state.camHUD];
-        barLabel.zIndex = 1202;
+        if (timeBarDisplayMode != 4)
+        {
+            barLabel = new FlxBitmapText(0, 0, "", getHudFont());
+            barLabel.color = 0xFFFFFFFF;
+            barLabel.setBorderStyle(FlxTextBorderStyle.OUTLINE, 0xFF000000, 1, 1);
+            barLabel.scrollFactor.set(0, 0);
+            barLabel.cameras = [state.camHUD];
+            barLabel.zIndex = 1202;
+            state.add(barLabel);
+        }
 
         state.add(barBackground);
         state.add(barFill);
-        state.add(barLabel);
 
         timeBarInitialMusicTime = -1;
         timeBarWaitingForSongStart = false;
@@ -716,7 +719,7 @@ class VExtendedGameplayModule extends Module
 
     function updateTimeBar(state:PlayState)
     {
-        if (barBackground == null || barFill == null || barLabel == null) return;
+        if (barBackground == null || barFill == null) return;
 
         var barX:Float = (FlxG.width - timeBarWidth) / 2;
         var barY:Float = 28;
@@ -788,11 +791,14 @@ class VExtendedGameplayModule extends Module
         barFill.scale.x = progress;
         barFill.visible = progress > 0;
 
-        var label:String = buildTimeBarLabel(state, songTime, songLength);
-        if (barLabel.text != label) barLabel.text = label;
-        barLabel.visible = label.length > 0;
-        barLabel.x = barX + ((timeBarWidth - barLabel.width) / 2);
-        barLabel.y = barY + ((timeBarHeight - barLabel.height) / 2) - 1;
+        if (barLabel != null)
+        {
+            var label:String = buildTimeBarLabel(state, songTime, songLength);
+            if (barLabel.text != label) barLabel.text = label;
+            barLabel.visible = label.length > 0;
+            barLabel.x = barX + ((timeBarWidth - barLabel.width) / 2);
+            barLabel.y = barY + ((timeBarHeight - barLabel.height) / 2) - 1;
+        }
     }
 
     function buildTimeBarLabel(state:PlayState, songTime:Float, songLength:Float):String
